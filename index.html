@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Kishan's Dev City</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --sky: #050a1a;
+      --neon-cyan: #00f5ff;
+      --neon-pink: #ff2d78;
+      --neon-yellow: #ffe44d;
+      --neon-green: #39ff14;
+      --neon-purple: #bf5fff;
+      --glass: rgba(0,245,255,0.07);
+      --glass-border: rgba(0,245,255,0.18);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--sky);
+      color: #e0f7ff;
+      font-family: 'Space Mono', monospace;
+      overflow-x: hidden;
+    }
+
+    /* LOADER */
+    #loader {
+      position: fixed; inset: 0; z-index: 9999;
+      background: #020712;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 1.5rem;
+      transition: opacity 0.8s ease, visibility 0.8s ease;
+    }
+    #loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .loader-title {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(1.2rem, 4vw, 2rem);
+      color: var(--neon-cyan);
+      letter-spacing: 0.3em;
+      text-shadow: 0 0 20px var(--neon-cyan);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    .loader-bar-wrap { width: 260px; height: 4px; background: rgba(0,245,255,0.15); border-radius: 99px; overflow: hidden; }
+    .loader-bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--neon-cyan), var(--neon-pink)); border-radius: 99px; animation: loadbar 2.2s ease forwards; }
+    @keyframes loadbar { to { width: 100%; } }
+    @keyframes pulse { 0%,100%{opacity:1;}50%{opacity:0.5;} }
+
+    /* CANVAS */
+    #city-canvas { position: fixed; top:0; left:0; width:100%; height:100%; z-index:0; opacity:0; transition: opacity 1.2s ease 0.4s; }
+    #city-canvas.visible { opacity: 1; }
+
+    /* NAV */
+    nav {
+      position: fixed; top:0; left:0; right:0; z-index:100;
+      padding: 1rem 2rem;
+      display: flex; justify-content: space-between; align-items: center;
+      background: linear-gradient(to bottom, rgba(2,7,18,0.9) 0%, transparent 100%);
+      backdrop-filter: blur(6px);
+      opacity: 0; animation: revealDown 0.8s ease 3s forwards;
+    }
+    .nav-logo { font-family:'Orbitron',monospace; font-size:0.9rem; font-weight:700; color:var(--neon-cyan); text-shadow:0 0 10px var(--neon-cyan); text-decoration:none; }
+    .nav-links { display:flex; gap:2rem; list-style:none; }
+    .nav-links a { font-size:0.75rem; letter-spacing:0.15em; color:rgba(224,247,255,0.55); text-decoration:none; text-transform:uppercase; transition:color 0.2s; }
+    .nav-links a:hover { color:var(--neon-cyan); }
+    @media(max-width:600px){ .nav-links{display:none;} }
+
+    /* SCROLL CONTAINER */
+    #scroll-container { position:relative; z-index:10; pointer-events:none; }
+
+    /* HERO */
+    #hero { height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:2rem; pointer-events:all; }
+    .hero-eyebrow { font-size:0.75rem; letter-spacing:0.4em; color:var(--neon-cyan); text-transform:uppercase; margin-bottom:1rem; opacity:0; transform:translateY(20px); animation:revealUp 0.8s ease 2.6s forwards; }
+    .hero-title { font-family:'Orbitron',monospace; font-size:clamp(2.5rem,8vw,6rem); font-weight:900; line-height:1.05; opacity:0; transform:translateY(30px); animation:revealUp 0.9s ease 2.8s forwards; }
+    .hero-title .cyan { color:var(--neon-cyan); text-shadow:0 0 40px var(--neon-cyan); }
+    .hero-title .pink { color:var(--neon-pink); text-shadow:0 0 40px var(--neon-pink); }
+    .hero-sub { margin-top:1.2rem; font-size:clamp(0.85rem,2vw,1rem); color:rgba(224,247,255,0.6); max-width:480px; line-height:1.7; opacity:0; transform:translateY(20px); animation:revealUp 0.8s ease 3.1s forwards; }
+    .hero-cta { margin-top:2.5rem; display:flex; gap:1rem; flex-wrap:wrap; justify-content:center; opacity:0; animation:revealUp 0.8s ease 3.3s forwards; }
+    .btn { pointer-events:all; padding:0.75rem 2rem; border-radius:4px; font-family:'Space Mono',monospace; font-size:0.8rem; letter-spacing:0.1em; cursor:pointer; text-decoration:none; transition:all 0.25s ease; }
+    .btn-primary { background:var(--neon-cyan); color:#020712; border:none; font-weight:700; box-shadow:0 0 20px rgba(0,245,255,0.4); }
+    .btn-primary:hover { background:#fff; box-shadow:0 0 35px rgba(0,245,255,0.7); transform:translateY(-2px); }
+    .btn-outline { background:transparent; color:var(--neon-cyan); border:1px solid var(--neon-cyan); }
+    .btn-outline:hover { background:rgba(0,245,255,0.1); box-shadow:0 0 20px rgba(0,245,255,0.3); transform:translateY(-2px); }
+    .scroll-hint { position:absolute; bottom:2.5rem; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:0.5rem; font-size:0.7rem; letter-spacing:0.25em; color:rgba(224,247,255,0.4); opacity:0; animation:revealUp 0.8s ease 3.6s forwards; }
+    .scroll-arrow { width:1px; height:40px; background:linear-gradient(to bottom, transparent, var(--neon-cyan)); animation:arrowBounce 1.8s ease-in-out infinite; }
+    @keyframes arrowBounce { 0%,100%{transform:scaleY(1);opacity:0.5;}50%{transform:scaleY(1.3);opacity:1;} }
+
+    /* SECTIONS */
+    section { min-height:100vh; padding:6rem 2rem 4rem; display:flex; flex-direction:column; align-items:center; pointer-events:all; }
+    .section-label { font-size:0.7rem; letter-spacing:0.45em; text-transform:uppercase; color:var(--neon-pink); margin-bottom:0.8rem; }
+    .section-title { font-family:'Orbitron',monospace; font-size:clamp(1.8rem,5vw,3.2rem); font-weight:700; text-align:center; margin-bottom:3.5rem; line-height:1.15; }
+
+    /* SCROLL REVEAL */
+    .reveal { opacity:0; transform:translateY(40px); transition:opacity 0.7s ease, transform 0.7s ease; }
+    .reveal.visible { opacity:1; transform:translateY(0); }
+    .reveal-left { opacity:0; transform:translateX(-50px); transition:opacity 0.7s ease, transform 0.7s ease; }
+    .reveal-left.visible { opacity:1; transform:translateX(0); }
+    .reveal-right { opacity:0; transform:translateX(50px); transition:opacity 0.7s ease, transform 0.7s ease; }
+    .reveal-right.visible { opacity:1; transform:translateX(0); }
+    .delay-1{transition-delay:0.1s!important;} .delay-2{transition-delay:0.2s!important;} .delay-3{transition-delay:0.3s!important;}
+    .delay-4{transition-delay:0.4s!important;} .delay-5{transition-delay:0.5s!important;} .delay-6{transition-delay:0.6s!important;}
+
+    /* REPOS */
+    #repos { background:linear-gradient(180deg,transparent 0%,rgba(0,245,255,0.03) 50%,transparent 100%); }
+    .repos-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:1.5rem; max-width:1200px; width:100%; }
+    .repo-card { background:var(--glass); border:1px solid var(--glass-border); border-radius:8px; padding:1.5rem; cursor:pointer; text-decoration:none; color:inherit; transition:all 0.3s ease; position:relative; overflow:hidden; }
+    .repo-card::before { content:''; position:absolute; inset:0; background:linear-gradient(135deg,rgba(0,245,255,0.06) 0%,transparent 60%); opacity:0; transition:opacity 0.3s; }
+    .repo-card:hover { transform:translateY(-6px); border-color:var(--neon-cyan); box-shadow:0 0 30px rgba(0,245,255,0.15); }
+    .repo-card:hover::before { opacity:1; }
+    .repo-card-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.75rem; }
+    .repo-icon { font-size:1.4rem; }
+    .repo-lang-badge { font-size:0.65rem; padding:0.2rem 0.6rem; border-radius:99px; font-family:'Space Mono',monospace; }
+    .lang-html  { background:rgba(255,99,71,0.2);  color:#ff6347; border:1px solid rgba(255,99,71,0.3);   }
+    .lang-css   { background:rgba(100,149,237,0.2); color:#6495ed; border:1px solid rgba(100,149,237,0.3); }
+    .lang-js    { background:rgba(255,228,77,0.2);  color:#ffe44d; border:1px solid rgba(255,228,77,0.3);  }
+    .lang-python{ background:rgba(57,255,20,0.2);   color:#39ff14; border:1px solid rgba(57,255,20,0.3);   }
+    .repo-name { font-family:'Orbitron',monospace; font-size:0.9rem; font-weight:700; color:var(--neon-cyan); margin-bottom:0.4rem; word-break:break-all; }
+    .repo-desc { font-size:0.78rem; color:rgba(224,247,255,0.55); line-height:1.6; min-height:2.4em; }
+    .repo-meta { display:flex; gap:1rem; margin-top:1rem; font-size:0.7rem; color:rgba(224,247,255,0.4); }
+    .building-height-bar { margin-top:1rem; height:3px; border-radius:99px; background:linear-gradient(90deg,var(--neon-cyan),var(--neon-pink)); transition:width 1s ease; }
+
+    /* SKILLS */
+    .skills-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:1.2rem; max-width:1100px; width:100%; }
+    .skill-card { background:var(--glass); border:1px solid var(--glass-border); border-radius:8px; padding:1.2rem 1.4rem; display:flex; align-items:center; gap:1rem; transition:all 0.3s ease; }
+    .skill-card:hover { border-color:var(--neon-pink); box-shadow:0 0 25px rgba(255,45,120,0.15); transform:translateY(-3px); }
+    .skill-icon { font-size:1.8rem; flex-shrink:0; }
+    .skill-info { flex:1; }
+    .skill-name { font-size:0.8rem; font-weight:700; color:#e0f7ff; margin-bottom:0.4rem; }
+    .skill-bar-bg { height:3px; background:rgba(255,255,255,0.1); border-radius:99px; overflow:hidden; }
+    .skill-bar-fill { height:100%; border-radius:99px; width:0; transition:width 1.2s ease; }
+
+    /* CITY MAP */
+    .city-legend { display:flex; flex-wrap:wrap; gap:1rem; justify-content:center; max-width:700px; margin-bottom:2rem; }
+    .legend-item { display:flex; align-items:center; gap:0.5rem; font-size:0.75rem; color:rgba(224,247,255,0.6); }
+    .legend-dot { width:12px; height:12px; border-radius:3px; }
+    .city-info-box { background:var(--glass); border:1px solid var(--glass-border); border-radius:10px; padding:2rem; max-width:700px; width:100%; text-align:center; line-height:1.8; font-size:0.85rem; color:rgba(224,247,255,0.65); }
+    .city-info-box strong { color:var(--neon-cyan); font-family:'Orbitron',monospace; font-size:0.8rem; }
+
+    /* ABOUT */
+    #about { background:linear-gradient(180deg,transparent,rgba(255,45,120,0.04),transparent); }
+    .about-grid { display:grid; grid-template-columns:1fr 1fr; gap:3rem; max-width:1000px; width:100%; align-items:center; }
+    @media(max-width:700px){ .about-grid{grid-template-columns:1fr;} }
+    .about-text { line-height:1.9; color:rgba(224,247,255,0.65); font-size:0.9rem; }
+    .about-text p+p { margin-top:1rem; }
+    .about-text a { color:var(--neon-cyan); text-decoration:none; }
+    .about-text a:hover { text-shadow:0 0 10px var(--neon-cyan); }
+    .about-stats { display:grid; grid-template-columns:1fr 1fr; gap:1.2rem; }
+    .stat-box { background:var(--glass); border:1px solid var(--glass-border); border-radius:8px; padding:1.4rem; text-align:center; }
+    .stat-number { font-family:'Orbitron',monospace; font-size:2rem; font-weight:900; color:var(--neon-cyan); text-shadow:0 0 20px var(--neon-cyan); line-height:1; }
+    .stat-label { font-size:0.7rem; color:rgba(224,247,255,0.45); letter-spacing:0.15em; text-transform:uppercase; margin-top:0.4rem; }
+
+    /* DEPLOY SECTION */
+    #deploy { background:linear-gradient(180deg,transparent,rgba(57,255,20,0.03),transparent); }
+    .deploy-steps { max-width:700px; width:100%; display:flex; flex-direction:column; gap:1rem; }
+    .deploy-step { background:var(--glass); border:1px solid var(--glass-border); border-radius:8px; padding:1.2rem 1.5rem; display:flex; gap:1rem; align-items:flex-start; }
+    .step-num { font-family:'Orbitron',monospace; font-size:1.2rem; font-weight:900; color:var(--neon-green); text-shadow:0 0 10px var(--neon-green); flex-shrink:0; width:2rem; text-align:center; }
+    .step-body { line-height:1.8; font-size:0.82rem; color:rgba(224,247,255,0.65); }
+    .step-body strong { color:#e0f7ff; }
+    code { background:rgba(57,255,20,0.12); color:var(--neon-green); padding:0.1rem 0.4rem; border-radius:3px; font-family:'Space Mono',monospace; font-size:0.78rem; }
+
+    /* FOOTER */
+    footer { text-align:center; padding:3rem 2rem; border-top:1px solid rgba(0,245,255,0.1); pointer-events:all; }
+    footer p { font-size:0.75rem; color:rgba(224,247,255,0.3); line-height:2; }
+    footer a { color:var(--neon-cyan); text-decoration:none; }
+
+    /* TOOLTIP */
+    #tooltip { position:fixed; z-index:200; background:rgba(2,7,18,0.94); border:1px solid var(--neon-cyan); border-radius:6px; padding:0.6rem 1rem; font-size:0.75rem; pointer-events:none; opacity:0; transition:opacity 0.2s; max-width:220px; color:var(--neon-cyan); font-family:'Space Mono',monospace; box-shadow:0 0 20px rgba(0,245,255,0.2); }
+    #tooltip.show { opacity:1; }
+
+    @keyframes revealUp   { to{opacity:1;transform:translateY(0);} }
+    @keyframes revealDown { to{opacity:1;} }
+  </style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="loader-title">BUILDING YOUR CITY...</div>
+  <div class="loader-bar-wrap"><div class="loader-bar"></div></div>
+  <div style="font-size:0.7rem;color:rgba(0,245,255,0.4);letter-spacing:0.25em;margin-top:0.5rem;">KISHAN.DEV · GITHUB CITY</div>
+</div>
+
+<div id="tooltip"></div>
+<canvas id="city-canvas"></canvas>
+
+<nav>
+  <a class="nav-logo" href="#">⬡ KISHAN.CITY</a>
+  <ul class="nav-links">
+    <li><a href="#repos">Repos</a></li>
+    <li><a href="#skills">Skills</a></li>
+    <li><a href="#citymap">City Map</a></li>
+    <li><a href="#about">About</a></li>
+    <li><a href="#deploy">Deploy</a></li>
+    <li><a href="https://github.com/kishanmarisam-ctrl" target="_blank">GitHub ↗</a></li>
+  </ul>
+</nav>
+
+<div id="scroll-container">
+
+  <!-- HERO -->
+  <section id="hero">
+    <p class="hero-eyebrow">Frontend Developer · GitHub City</p>
+    <h1 class="hero-title">
+      <span class="cyan">KISHAN</span><br>
+      <span class="pink">MARISAM</span>
+    </h1>
+    <p class="hero-sub">Every building is a repository. Every light is a commit. Welcome to the city built one line of code at a time.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="#repos">Explore Repos</a>
+      <a class="btn btn-outline" href="https://github.com/kishanmarisam-ctrl" target="_blank">GitHub Profile</a>
+    </div>
+    <div class="scroll-hint">
+      <span>SCROLL</span>
+      <div class="scroll-arrow"></div>
+    </div>
+  </section>
+
+  <!-- REPOS -->
+  <section id="repos">
+    <p class="section-label reveal">Repository District</p>
+    <h2 class="section-title reveal">The Buildings of My City</h2>
+    <div class="repos-grid" id="repos-grid"></div>
+  </section>
+
+  <!-- SKILLS -->
+  <section id="skills">
+    <p class="section-label reveal">Tech Arsenal</p>
+    <h2 class="section-title reveal">Skills &amp; Technologies</h2>
+    <div class="skills-grid" id="skills-grid"></div>
+  </section>
+
+  <!-- CITY MAP -->
+  <section id="citymap">
+    <p class="section-label reveal">City Overview</p>
+    <h2 class="section-title reveal">The City Layout</h2>
+    <div class="city-legend reveal" id="city-legend"></div>
+    <div class="city-info-box reveal">
+      <strong>🏙️ KISHAN.CITY — GRID OVERVIEW</strong><br><br>
+      The 3D city behind this page is <strong>procedurally generated</strong> from your GitHub repos.
+      Each <strong>building height</strong> represents commit activity.
+      The <strong>neon glow color</strong> maps to the primary language of each repository.
+      <strong>Parks, plazas &amp; trees</strong> separate the districts, and glowing vehicles orbit the skyline at night.
+      <br><br>
+      🖱️ <strong>Drag</strong> to orbit &nbsp;·&nbsp; 🖱️ <strong>Scroll</strong> to zoom &nbsp;·&nbsp; 🏢 <strong>Hover buildings</strong> for repo info
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section id="about">
+    <p class="section-label reveal">Architect Profile</p>
+    <h2 class="section-title reveal">About the Developer</h2>
+    <div class="about-grid">
+      <div class="about-text reveal-left">
+        <p>Hey, I'm <strong style="color:var(--neon-cyan)">Kishan Marisam</strong> — a frontend web developer who builds experiences at the intersection of design and code.</p>
+        <p>I've crafted personal portfolios, AI-powered tools, expense trackers, and question paper generators. My work leans on <strong style="color:#ffe44d">HTML, CSS &amp; JavaScript</strong> to create clean, interactive, user-first interfaces.</p>
+        <p>I'm also exploring Python and AI integrations — like my <strong style="color:var(--neon-green)">LLM Council Gemini Edition</strong> project. Always building, always shipping.</p>
+        <p>🌐 <a href="https://kishanmarisam-ctrl.github.io/kishan-dev/" target="_blank">kishanmarisam-ctrl.github.io/kishan-dev/ ↗</a></p>
+      </div>
+      <div class="about-stats reveal-right">
+        <div class="stat-box delay-1"><div class="stat-number">10</div><div class="stat-label">Repositories</div></div>
+        <div class="stat-box delay-2"><div class="stat-number">7</div><div class="stat-label">Stars Earned</div></div>
+        <div class="stat-box delay-3"><div class="stat-number">6</div><div class="stat-label">HTML Projects</div></div>
+        <div class="stat-box delay-4"><div class="stat-number">∞</div><div class="stat-label">Lines Ahead</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DEPLOY -->
+  <section id="deploy">
+    <p class="section-label reveal">Ship It</p>
+    <h2 class="section-title reveal">Deploy to GitHub Pages</h2>
+    <div class="deploy-steps">
+      <div class="deploy-step reveal delay-1">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <strong>Create a new GitHub repo</strong> named exactly <code>kishanmarisam-ctrl.github.io</code> — this is your special GitHub Pages repo.
+        </div>
+      </div>
+      <div class="deploy-step reveal delay-2">
+        <div class="step-body" style="padding-left:0">
+          <div class="step-num" style="display:inline;margin-right:1rem">2</div>
+          <strong>Upload this file.</strong> Rename it <code>index.html</code> and push it to the <code>main</code> branch of that repo.
+        </div>
+      </div>
+      <div class="deploy-step reveal delay-3">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          Go to <strong>Settings → Pages</strong> in your repo. Under "Branch", select <code>main</code> and click <strong>Save</strong>.
+        </div>
+      </div>
+      <div class="deploy-step reveal delay-4">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          Wait ~60 seconds, then visit <code>https://kishanmarisam-ctrl.github.io</code> — your city is live! 🏙️🎉
+        </div>
+      </div>
+      <div class="deploy-step reveal delay-5">
+        <div class="step-num">★</div>
+        <div class="step-body">
+          <strong>Bonus:</strong> Already have a repo named <code>kishanmarisam-ctrl.github.io</code>? Just replace the <code>index.html</code> with this file and push!
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="reveal">
+    <p>Built with ♥ for <strong>Kishan Marisam</strong> · <a href="https://github.com/kishanmarisam-ctrl" target="_blank">@kishanmarisam-ctrl</a></p>
+    <p style="margin-top:1.5rem;font-size:0.65rem">© 2025 Kishan.City — All commits reserved</p>
+  </footer>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ============================================================
+//  DATA
+// ============================================================
+const REPOS = [
+  { name:'portfolio-project',          desc:'Personal portfolio — frontend dev showcase', lang:'HTML',   stars:1, commits:18, icon:'🏠' },
+  { name:'kishan-dev',                 desc:'Personal dev site on GitHub Pages',          lang:'CSS',    stars:1, commits:14, icon:'🌐' },
+  { name:'expenses-web-app',           desc:'Track & manage daily expenses',              lang:'HTML',   stars:1, commits:12, icon:'💸' },
+  { name:'question-paper-generator',   desc:'Turn your notes into question papers',       lang:'HTML',   stars:1, commits:10, icon:'📝' },
+  { name:'text-to-speech-ai',          desc:'Novovoice — AI text-to-speech converter',    lang:'HTML',   stars:1, commits:9,  icon:'🎤' },
+  { name:'llm-council-gemini-edition', desc:'LLM council powered by Gemini AI',           lang:'Python', stars:1, commits:22, icon:'🤖' },
+  { name:'weather-dashboard',          desc:'Realtime weather UI with animations',        lang:'HTML',   stars:0, commits:7,  icon:'🌤️' },
+  { name:'color-palette-tool',         desc:'Generate & export beautiful palettes',       lang:'JS',     stars:0, commits:5,  icon:'🎨' },
+  { name:'todo-app-v2',                desc:'Feature-rich to-do with drag & drop',        lang:'JS',     stars:0, commits:8,  icon:'✅' },
+  { name:'markdown-live-editor',       desc:'Live markdown editor with preview',          lang:'HTML',   stars:0, commits:6,  icon:'📄' },
+];
+
+const SKILLS = [
+  { name:'HTML5',       icon:'🟠', pct:95, color:'#ff6347' },
+  { name:'CSS3',        icon:'🔵', pct:88, color:'#6495ed' },
+  { name:'JavaScript',  icon:'🟡', pct:80, color:'#ffe44d' },
+  { name:'Python',      icon:'🐍', pct:65, color:'#39ff14' },
+  { name:'Three.js',    icon:'🌀', pct:55, color:'#00f5ff' },
+  { name:'Git & GitHub',icon:'🐙', pct:82, color:'#bf5fff' },
+  { name:'UI/UX Design',icon:'🎨', pct:70, color:'#ff2d78' },
+  { name:'AI Tools',    icon:'🤖', pct:75, color:'#ff9f00' },
+  { name:'REST APIs',   icon:'🔗', pct:68, color:'#00f5ff' },
+  { name:'Responsive',  icon:'📱', pct:90, color:'#39ff14' },
+];
+
+const LANG_HEX = { HTML:'#ff6347', CSS:'#6495ed', JS:'#ffe44d', Python:'#39ff14', Other:'#bf5fff' };
+
+// ============================================================
+//  POPULATE
+// ============================================================
+function buildRepos() {
+  const grid = document.getElementById('repos-grid');
+  const max = Math.max(...REPOS.map(r=>r.commits));
+  REPOS.forEach((r,i) => {
+    const w = Math.round((r.commits/max)*100);
+    const lc = 'lang-'+r.lang.toLowerCase();
+    const a = document.createElement('a');
+    a.className = `repo-card reveal delay-${(i%6)+1}`;
+    a.href = `https://github.com/kishanmarisam-ctrl/${r.name}`;
+    a.target = '_blank';
+    a.innerHTML = `
+      <div class="repo-card-top"><span class="repo-icon">${r.icon}</span><span class="repo-lang-badge ${lc}">${r.lang}</span></div>
+      <div class="repo-name">${r.name}</div>
+      <div class="repo-desc">${r.desc}</div>
+      <div class="repo-meta"><span>⭐ ${r.stars}</span><span>📦 ${r.commits} commits</span></div>
+      <div class="building-height-bar" style="width:0" data-width="${w}%"></div>`;
+    grid.appendChild(a);
+  });
+}
+
+function buildSkills() {
+  const grid = document.getElementById('skills-grid');
+  SKILLS.forEach((s,i) => {
+    const d = document.createElement('div');
+    d.className = `skill-card reveal delay-${(i%6)+1}`;
+    d.innerHTML = `
+      <span class="skill-icon">${s.icon}</span>
+      <div class="skill-info">
+        <div class="skill-name">${s.name}</div>
+        <div class="skill-bar-bg"><div class="skill-bar-fill" data-pct="${s.pct}" style="background:${s.color};width:0"></div></div>
+      </div>`;
+    grid.appendChild(d);
+  });
+}
+
+function buildLegend() {
+  const el = document.getElementById('city-legend');
+  [
+    { label:'HTML Projects', color:LANG_HEX.HTML   },
+    { label:'CSS Projects',  color:LANG_HEX.CSS    },
+    { label:'JS Projects',   color:LANG_HEX.JS     },
+    { label:'Python',        color:LANG_HEX.Python  },
+    { label:'Parks & Green', color:'#1a4a2e'        },
+    { label:'Roads',         color:'#1a1a2e'        },
+  ].forEach(item => {
+    const d = document.createElement('div');
+    d.className = 'legend-item';
+    d.innerHTML = `<span class="legend-dot" style="background:${item.color}"></span>${item.label}`;
+    el.appendChild(d);
+  });
+}
+
+// ============================================================
+//  REVEAL OBSERVER
+// ============================================================
+function initReveal() {
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('visible');
+      e.target.querySelectorAll('.skill-bar-fill').forEach(f => setTimeout(()=>{f.style.width=f.dataset.pct+'%'},100));
+      e.target.querySelectorAll('.building-height-bar').forEach(b => setTimeout(()=>{b.style.width=b.dataset.width},100));
+    });
+  }, { threshold: 0.12 });
+  document.querySelectorAll('.reveal,.reveal-left,.reveal-right').forEach(el => obs.observe(el));
+}
+
+// ============================================================
+//  3D CITY
+// ============================================================
+function initCity() {
+  const canvas = document.getElementById('city-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:false });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.85;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x050a1a);
+  scene.fog = new THREE.FogExp2(0x050a1a, 0.02);
+
+  const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 400);
+  camera.position.set(0, 28, 58);
+
+  // Lights
+  scene.add(new THREE.AmbientLight(0x0a1530, 2.5));
+  const sun = new THREE.DirectionalLight(0x001050, 0.5);
+  sun.position.set(10, 40, 20);
+  scene.add(sun);
+
+  const neons = [
+    [0x00f5ff, -15, 8, -15, 45],
+    [0xff2d78,  15, 8, -15, 45],
+    [0xffe44d,   0, 8,  15, 35],
+    [0x39ff14, -20, 5,  10, 28],
+    [0xbf5fff,  20, 5,  10, 28],
+  ];
+  const neonPointLights = [];
+  neons.forEach(([c,x,y,z,i]) => {
+    const l = new THREE.PointLight(c, i, 55);
+    l.position.set(x,y,z);
+    scene.add(l);
+    neonPointLights.push({ light:l, base:i });
+  });
+
+  // Ground
+  const gnd = new THREE.Mesh(
+    new THREE.PlaneGeometry(140,140,80,80),
+    new THREE.MeshStandardMaterial({ color:0x090e1c, roughness:0.95 })
+  );
+  gnd.rotation.x = -Math.PI/2;
+  gnd.receiveShadow = true;
+  scene.add(gnd);
+
+  scene.add(new THREE.GridHelper(120,60,0x0c1e3a,0x0a1628));
+
+  // Roads
+  function road(x,z,w,d) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,0.06,d), new THREE.MeshStandardMaterial({color:0x070b16,roughness:0.9}));
+    m.position.set(x,0.01,z); scene.add(m);
+  }
+  for(let i=-40;i<=40;i+=20) road(0,i,110,3.5);
+  for(let i=-40;i<=40;i+=20) road(i,0,3.5,110);
+
+  // Parks & Trees
+  function park(x,z,s) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(s,0.09,s), new THREE.MeshStandardMaterial({color:0x0d2814,roughness:0.85}));
+    m.position.set(x,0.02,z); scene.add(m);
+    for(let t=0;t<5;t++) tree(x+(Math.random()-.5)*(s-2), z+(Math.random()-.5)*(s-2));
+  }
+  function tree(x,z) {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.1,.15,1.3,6), new THREE.MeshStandardMaterial({color:0x3a2010}));
+    trunk.position.set(x,.65,z); scene.add(trunk);
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(.65,1.6,7), new THREE.MeshStandardMaterial({color:0x0a3a12,emissive:0x051a09,emissiveIntensity:.5}));
+    leaf.position.set(x,1.85,z); scene.add(leaf);
+  }
+  park(-30,-30,9); park(30,-30,9); park(-30,30,9); park(30,30,9); park(0,0,11);
+
+  // Buildings
+  const positions = [[-22,-22],[-8,-22],[8,-22],[22,-22],[-22,-8],[22,-8],[-22,8],[22,8],[-8,22],[8,22]];
+  const bMeshes=[], bData=[];
+  const maxC = Math.max(...REPOS.map(r=>r.commits));
+
+  function hexToThree(hex) {
+    const c = parseInt(hex.replace('#',''), 16);
+    return new THREE.Color(((c>>16)&255)/255, ((c>>8)&255)/255, (c&255)/255);
+  }
+
+  REPOS.forEach((repo,i) => {
+    const [px,pz] = positions[i];
+    const h = 2 + (repo.commits/maxC)*20;
+    const w = 3 + Math.random()*2.5, d = 3 + Math.random()*2.5;
+    const col = hexToThree(LANG_HEX[repo.lang] || LANG_HEX.Other);
+    const baseCol = col.clone().multiplyScalar(0.15);
+
+    const geo = new THREE.BoxGeometry(w,h,d);
+    const mat = new THREE.MeshStandardMaterial({ color:baseCol, emissive:col, emissiveIntensity:.1, roughness:.25, metalness:.75 });
+    const mesh = new THREE.Mesh(geo,mat);
+    mesh.position.set(px, h/2, pz);
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh);
+
+    // Windows
+    const winRows = Math.floor(h/1.5);
+    for(let wy=0;wy<winRows;wy++) {
+      for(let side=0;side<2;side++) {
+        for(let wx=0;wx<2;wx++) {
+          const wm = new THREE.Mesh(
+            new THREE.PlaneGeometry(.45,.32),
+            new THREE.MeshStandardMaterial({ color:0, emissive:col, emissiveIntensity: Math.random()>.3 ? .9 : .05, side:THREE.DoubleSide })
+          );
+          const ox = side===0 ? -w/2-.01 : w/2+.01;
+          wm.position.set(px+ox, .8+wy*1.5, pz+(wx-.5)*(d*.5));
+          wm.rotation.y = Math.PI/2;
+          scene.add(wm);
+        }
+      }
+    }
+
+    // Antenna
+    const ant = new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1.6,4), new THREE.MeshStandardMaterial({color:0x888888,emissive:col,emissiveIntensity:.6}));
+    ant.position.set(px,h+.8,pz); scene.add(ant);
+
+    const bl = new THREE.PointLight(col.getHex(),4,14);
+    bl.position.set(px,h+1,pz); scene.add(bl);
+
+    bMeshes.push(mesh); bData.push(repo);
+  });
+
+  // Stars
+  const sPos=[];
+  for(let i=0;i<2500;i++) sPos.push((Math.random()-.5)*350, Math.random()*100+25, (Math.random()-.5)*350);
+  const stars = new THREE.Points(
+    Object.assign(new THREE.BufferGeometry(), { attributes: { position: new THREE.Float32BufferAttribute(sPos,3) } }),
+    new THREE.PointsMaterial({ color:0xffffff, size:.32, transparent:true, opacity:.65 })
+  );
+  scene.add(stars);
+
+  // Flying vehicles
+  const vehicles = [];
+  for(let i=0;i<7;i++) {
+    const v = new THREE.Mesh(
+      new THREE.BoxGeometry(.9,.28,1.7),
+      new THREE.MeshStandardMaterial({ color:0x111122, emissive: i%2===0?0x00f5ff:0xff2d78, emissiveIntensity:.9 })
+    );
+    v.userData = { angle:(i/7)*Math.PI*2, radius:18+Math.random()*18, height:9+Math.random()*16, speed:.003+Math.random()*.004 };
+    scene.add(v); vehicles.push(v);
+  }
+
+  // Tooltip & Raycasting
+  const raycaster = new THREE.Raycaster();
+  const mouse = new THREE.Vector2();
+  const tip = document.getElementById('tooltip');
+  let lastH = null;
+
+  window.addEventListener('mousemove', e => {
+    mouse.x = (e.clientX/innerWidth)*2-1;
+    mouse.y = -(e.clientY/innerHeight)*2+1;
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObjects(bMeshes);
+    if (hits.length) {
+      const idx = bMeshes.indexOf(hits[0].object);
+      if (idx>=0) {
+        const r = bData[idx];
+        tip.innerHTML = `<strong>${r.icon} ${r.name}</strong><br>${r.lang} · ⭐${r.stars} · 📦${r.commits} commits`;
+        tip.style.left=(e.clientX+14)+'px'; tip.style.top=(e.clientY-10)+'px';
+        tip.classList.add('show');
+        if (lastH!==idx) {
+          bMeshes[idx].material.emissiveIntensity=.55;
+          if(lastH!==null) bMeshes[lastH].material.emissiveIntensity=.1;
+          lastH=idx;
+        }
+        return;
+      }
+    }
+    tip.classList.remove('show');
+    if(lastH!==null){ bMeshes[lastH].material.emissiveIntensity=.1; lastH=null; }
+  });
+
+  // Orbit
+  let drag=false, prev={x:0,y:0};
+  let sph = { theta:.3, phi:.45, r:62 };
+  canvas.addEventListener('mousedown', e=>{ drag=true; prev={x:e.clientX,y:e.clientY}; });
+  window.addEventListener('mouseup', ()=>drag=false);
+  window.addEventListener('mousemove', e=>{
+    if(!drag) return;
+    sph.theta -= (e.clientX-prev.x)*.005;
+    sph.phi = Math.max(.15,Math.min(1.3,sph.phi+(e.clientY-prev.y)*.005));
+    prev={x:e.clientX,y:e.clientY};
+  });
+  canvas.addEventListener('wheel', e=>{ sph.r=Math.max(20,Math.min(110,sph.r+e.deltaY*.06)); },{passive:true});
+  let tx=0,ty=0;
+  canvas.addEventListener('touchstart', e=>{ tx=e.touches[0].clientX; ty=e.touches[0].clientY; });
+  canvas.addEventListener('touchmove', e=>{
+    sph.theta -= (e.touches[0].clientX-tx)*.008;
+    sph.phi = Math.max(.15,Math.min(1.3,sph.phi+(e.touches[0].clientY-ty)*.008));
+    tx=e.touches[0].clientX; ty=e.touches[0].clientY;
+  },{passive:true});
+
+  window.addEventListener('resize', ()=>{
+    camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth,innerHeight);
+  });
+
+  // Animate
+  let t=0;
+  (function tick(){
+    requestAnimationFrame(tick); t+=.008;
+    camera.position.x = sph.r*Math.sin(sph.phi)*Math.sin(sph.theta);
+    camera.position.y = sph.r*Math.cos(sph.phi);
+    camera.position.z = sph.r*Math.sin(sph.phi)*Math.cos(sph.theta);
+    camera.lookAt(0,5,0);
+    neonPointLights.forEach((n,i)=>{ n.light.intensity = n.base*(.75+.25*Math.sin(t*1.6+i*1.1)); });
+    vehicles.forEach(v=>{
+      v.userData.angle += v.userData.speed;
+      v.position.x = v.userData.radius*Math.cos(v.userData.angle);
+      v.position.z = v.userData.radius*Math.sin(v.userData.angle);
+      v.position.y = v.userData.height + Math.sin(t*2+v.userData.angle)*.6;
+      v.rotation.y = -v.userData.angle+Math.PI/2;
+    });
+    stars.rotation.y = t*.0004;
+    renderer.render(scene,camera);
+  })();
+
+  setTimeout(()=>canvas.classList.add('visible'), 200);
+}
+
+// ============================================================
+//  BOOT
+// ============================================================
+window.addEventListener('load', ()=>{
+  buildRepos(); buildSkills(); buildLegend();
+  setTimeout(()=>{
+    document.getElementById('loader').classList.add('hidden');
+    initCity();
+    setTimeout(initReveal, 400);
+  }, 2500);
+});
+</script>
+</body>
+</html>
